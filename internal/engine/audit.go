@@ -119,15 +119,22 @@ func ValidateCommitment(c *epistemev2pb.Commitment, beliefs map[string]*BeliefSt
 			return fmt.Errorf("commitment %q (TERMINAL_VALUE): review_cadence_days must be > 0, got %d", c.Id, c.ReviewCadenceDays)
 		}
 		for i, dep := range c.Dependencies {
-			if beliefs != nil && dep.BeliefId != "" {
+			if strings.TrimSpace(dep.BeliefId) == "" {
+				return fmt.Errorf("commitment %q dependency[%d]: belief_id is required", c.Id, i)
+			}
+			if strings.TrimSpace(dep.RequiredHypothesisId) == "" {
+				return fmt.Errorf("commitment %q dependency[%d]: required_hypothesis_id is required", c.Id, i)
+			}
+			if dep.MinProbability != 0 && (dep.MinProbability < 0 || dep.MinProbability >= 1 || math.IsNaN(dep.MinProbability) || math.IsInf(dep.MinProbability, 0)) {
+				return fmt.Errorf("commitment %q dependency[%d]: min_probability must be in (0, 1), got %v", c.Id, i, dep.MinProbability)
+			}
+			if beliefs != nil {
 				b, ok := beliefs[dep.BeliefId]
 				if !ok {
 					return fmt.Errorf("commitment %q dependency[%d]: belief %q not found", c.Id, i, dep.BeliefId)
 				}
-				if dep.RequiredHypothesisId != "" {
-					if _, ok := b.Probs[dep.RequiredHypothesisId]; !ok {
-						return fmt.Errorf("commitment %q dependency[%d]: hypothesis %q not found in belief %q", c.Id, i, dep.RequiredHypothesisId, dep.BeliefId)
-					}
+				if _, ok := b.Probs[dep.RequiredHypothesisId]; !ok {
+					return fmt.Errorf("commitment %q dependency[%d]: hypothesis %q not found in belief %q", c.Id, i, dep.RequiredHypothesisId, dep.BeliefId)
 				}
 			}
 		}
@@ -138,9 +145,9 @@ func ValidateCommitment(c *epistemev2pb.Commitment, beliefs map[string]*BeliefSt
 	return nil
 }
 
-// TensionKey identifies a (commitment, belief) conflict pair.
+// TensionKey identifies a (commitment, belief) conflict pair without delimiter collisions.
 func TensionKey(commitmentID, beliefID string) string {
-	return commitmentID + "::" + beliefID
+	return fmt.Sprintf("%d:%s|%s", len(commitmentID), commitmentID, beliefID)
 }
 
 // RunAudit executes the full A2, A4, A5, A6, and R2 audit across beliefs and commitments.
@@ -163,13 +170,21 @@ func RunAudit(
 		if c.Kind == epistemev2pb.CommitmentKind_COMMITMENT_KIND_TERMINAL_VALUE {
 			cadence := time.Duration(c.ReviewCadenceDays) * 24 * time.Hour
 			entry, hasAudit := lastAudits[c.Id]
-			if !hasAudit {
+			if !hasAudit || (entry.Record != nil && !entry.Record.Passed) {
+				daysSince := -1
+				var lastAt *time.Time
+				if hasAudit {
+					t := entry.Timestamp
+					lastAt = &t
+					daysSince = int(now.Sub(entry.Timestamp).Hours() / 24)
+				}
 				report.OverdueAudits = append(report.OverdueAudits, OverdueAudit{
 					CommitmentID:       c.Id,
 					CommitmentTitle:    c.Title,
 					CounterexampleTest: c.CounterexampleTest,
 					ReviewCadenceDays:  c.ReviewCadenceDays,
-					DaysSinceAudit:     -1,
+					LastAuditedAt:      lastAt,
+					DaysSinceAudit:     daysSince,
 				})
 			} else if now.Sub(entry.Timestamp) > cadence {
 				t := entry.Timestamp

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,6 +49,7 @@ type Snapshot struct {
 	ResolvedPredictions []*Prediction
 	ResolvedTensions    map[string]engine.ResolvedTensionState
 	LastAudits          map[string]engine.AuditEntry
+	SeenEventIDs        map[string]bool
 	AuditReport         engine.AuditReport
 	EventCount          int
 }
@@ -115,6 +117,7 @@ func (s *Store) LoadAt(now time.Time) (*Snapshot, error) {
 		Predictions:      make(map[string]*Prediction),
 		ResolvedTensions: make(map[string]engine.ResolvedTensionState),
 		LastAudits:       make(map[string]engine.AuditEntry),
+		SeenEventIDs:     make(map[string]bool),
 	}
 
 	commitments, err := s.loadCommitments()
@@ -291,6 +294,12 @@ func applyEvent(snap *Snapshot, ev *epistemev2pb.LedgerEvent, seq int) error {
 	if strings.TrimSpace(ev.EventId) == "" {
 		return errors.New("event_id is required")
 	}
+	if snap.SeenEventIDs == nil {
+		snap.SeenEventIDs = make(map[string]bool)
+	}
+	if snap.SeenEventIDs[ev.EventId] {
+		return fmt.Errorf("duplicate event_id %q", ev.EventId)
+	}
 	ts, err := time.Parse(time.RFC3339Nano, ev.Timestamp)
 	if err != nil {
 		return fmt.Errorf("invalid event timestamp %q: %w", ev.Timestamp, err)
@@ -344,8 +353,8 @@ func applyEvent(snap *Snapshot, ev *epistemev2pb.LedgerEvent, seq int) error {
 		if _, ok := snap.Beliefs[pl.BeliefId]; !ok {
 			return fmt.Errorf("prediction_logged references unknown belief %q", pl.BeliefId)
 		}
-		if pl.PBefore <= 0 || pl.PBefore >= 1 {
-			return fmt.Errorf("prediction_logged p_before must be in (0, 1), got %v", pl.PBefore)
+		if math.IsNaN(pl.PBefore) || math.IsInf(pl.PBefore, 0) || pl.PBefore <= 0 || pl.PBefore >= 1 {
+			return fmt.Errorf("prediction_logged p_before must be finite and in (0, 1), got %v", pl.PBefore)
 		}
 		snap.Predictions[pl.PredictionId] = &Prediction{
 			PredictionID: pl.PredictionId,
@@ -411,10 +420,8 @@ func applyEvent(snap *Snapshot, ev *epistemev2pb.LedgerEvent, seq int) error {
 		if _, ok := snap.Beliefs[tr.BeliefId]; !ok {
 			return fmt.Errorf("tension_resolved references unknown belief %q", tr.BeliefId)
 		}
-		if len(snap.CommitmentByID) > 0 {
-			if _, ok := snap.CommitmentByID[tr.CommitmentId]; !ok {
-				return fmt.Errorf("tension_resolved references unknown commitment %q", tr.CommitmentId)
-			}
+		if _, ok := snap.CommitmentByID[tr.CommitmentId]; !ok {
+			return fmt.Errorf("tension_resolved references unknown commitment %q", tr.CommitmentId)
 		}
 		snap.ResolvedTensions[engine.TensionKey(tr.CommitmentId, tr.BeliefId)] = engine.ResolvedTensionState{
 			EventSeq:   seq,
@@ -427,10 +434,8 @@ func applyEvent(snap *Snapshot, ev *epistemev2pb.LedgerEvent, seq int) error {
 		if ar == nil {
 			return errors.New("audit_recorded payload is required")
 		}
-		if len(snap.CommitmentByID) > 0 {
-			if _, ok := snap.CommitmentByID[ar.CommitmentId]; !ok {
-				return fmt.Errorf("audit_recorded references unknown commitment %q", ar.CommitmentId)
-			}
+		if _, ok := snap.CommitmentByID[ar.CommitmentId]; !ok {
+			return fmt.Errorf("audit_recorded references unknown commitment %q", ar.CommitmentId)
 		}
 		snap.LastAudits[ar.CommitmentId] = engine.AuditEntry{
 			Timestamp: ts,
@@ -465,6 +470,7 @@ func applyEvent(snap *Snapshot, ev *epistemev2pb.LedgerEvent, seq int) error {
 	default:
 		return fmt.Errorf("unsupported or missing event payload %T", p)
 	}
+	snap.SeenEventIDs[ev.EventId] = true
 	return nil
 }
 

@@ -180,4 +180,46 @@ func TestStoreRoundTripDeterminismAndValidation(t *testing.T) {
 	if len(finalSnap.AuditReport.OpenTensions) != 1 {
 		t.Fatalf("expected 1 open tension after solvency dropped below 0.70, got %+v", finalSnap.AuditReport.OpenTensions)
 	}
+
+	// Duplicate event_id rejected.
+	if err := store.AppendEvent(&epistemev2pb.LedgerEvent{
+		EventId:   "e1",
+		Timestamp: baseTime.Add(6 * time.Hour).Format(time.RFC3339),
+		Payload: &epistemev2pb.LedgerEvent_AuditRecorded{
+			AuditRecorded: &epistemev2pb.AuditRecorded{CommitmentId: "settlement_line", Passed: true},
+		},
+	}); err == nil {
+		t.Fatal("expected duplicate event_id rejected")
+	}
+
+	// NaN p_before rejected.
+	if err := store.AppendEvent(&epistemev2pb.LedgerEvent{
+		EventId:   "e_nan",
+		Timestamp: baseTime.Add(6 * time.Hour).Format(time.RFC3339),
+		Payload: &epistemev2pb.LedgerEvent_PredictionLogged{
+			PredictionLogged: &epistemev2pb.PredictionLogged{
+				PredictionId: "pred_nan",
+				BeliefId:     "solvency",
+				Statement:    "NaN check",
+				PBefore:      math.NaN(),
+			},
+		},
+	}); err == nil {
+		t.Fatal("expected NaN p_before rejected")
+	}
+
+	// Unknown commitment rejected unconditionally even when CommitmentByID is empty.
+	emptyStore := NewStore(t.TempDir())
+	if err := emptyStore.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if err := emptyStore.AppendEvent(&epistemev2pb.LedgerEvent{
+		EventId:   "e_unk_comm",
+		Timestamp: baseTime.Format(time.RFC3339),
+		Payload: &epistemev2pb.LedgerEvent_AuditRecorded{
+			AuditRecorded: &epistemev2pb.AuditRecorded{CommitmentId: "nonexistent", Passed: true},
+		},
+	}); err == nil {
+		t.Fatal("expected unknown commitment rejected in audit_recorded")
+	}
 }

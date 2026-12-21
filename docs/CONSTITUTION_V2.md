@@ -38,18 +38,18 @@ Every forecast logs an immutable `p_before` snapshot prior to resolving outcome 
 
 A mandatory model review triggers when $|z_{\text{bias}}| > z_{\max}$, OR $z_{\text{brier}} > z_{\max}$, OR $R_W > \Delta_{\text{regret}}$.
 
-Well-calibrated uncertain forecasts (such as $p_t = 0.5$ on fair Bernoulli trials) maintain $\mathbb{E}[z_{\text{bias}}] = 0$, $\mathbb{E}[z_{\text{brier}}] = 0$, and $R_W \approx 0$, preventing false alarms on pure aleatoric variance.
+Well-calibrated uncertain forecasts (such as $p_t = 0.5$ on fair Bernoulli trials) maintain $\mathbb{E}[z_{\text{bias}}] = 0$, $\mathbb{E}[z_{\text{brier}}] = 0$, and Bessel-corrected $R_W \approx 0$ (using $\frac{|W|}{|W|-1}$ on empirical base-rate Brier when $|W| > 1$), suppressing false alarms on pure aleatoric variance.
 
 ### A3: Likelihood-Based Adversarial Channel
 
-Strategic sources are modeled generatively rather than by multiplying signal weight by $(1 - a)$. Given a source with base accuracy $r \in (0.5, 1)$, spin rate $a \in [0, 1)$, and preferred hypothesis $H_{\text{pref}}$:
+Strategic sources are modeled generatively rather than by multiplying signal weight by $(1 - a)$. Given $K \ge 2$ named hypotheses (excluding $H_{\text{other}}$), a source with base accuracy $r \in (0.5, 1)$, spin rate $a \in [0, 1]$, and preferred named hypothesis $H_{\text{pref}}$:
 
 * **Self-serving report** ($s = H_{\text{pref}}$):
-  $$L(s \mid H_{\text{pref}}) = r + a(1 - r), \qquad L(s \mid H_{j \neq \text{pref}, \text{other}}) = (1 - r) + a r, \qquad L(s \mid H_{\text{other}}) = 0.5 + 0.5 a$$
+  $$L(s \mid H_{\text{pref}}) = r + a(1 - r), \qquad L(s \mid H_{j \neq \text{pref}, \text{other}}) = a + (1 - a)\frac{1 - r}{K - 1}, \qquad L(s \mid H_{\text{other}}) = a + (1 - a)\frac{1}{K}$$
   As $a \to 1$, the likelihood ratio collapses toward $1$ (cheap talk carries negligible weight).
-* **Costly report against interest** ($s \neq H_{\text{pref}}$): Clamping $a_{\text{eff}} = \min(a, 0.999)$:
-  $$L(s \mid H_s) = (1 - a_{\text{eff}}) r, \qquad L(s \mid H_{j \neq s, \text{other}}) = (1 - a_{\text{eff}})(1 - r), \qquad L(s \mid H_{\text{other}}) = 0.5(1 - a_{\text{eff}})$$
-  The $(1 - a_{\text{eff}})$ factor cancels during normalization, preserving the full diagnostic likelihood ratio $\frac{r}{1 - r}$ for admissions made against an adversary's incentive.
+* **Costly report against interest** ($s \neq H_{\text{pref}}$, $s \neq H_{\text{other}}$): Clamping $a_{\text{eff}} = \min(a, 0.999)$:
+  $$L(s \mid H_s) = (1 - a_{\text{eff}}) r, \qquad L(s \mid H_{j \neq s, \text{other}}) = (1 - a_{\text{eff}})\frac{1 - r}{K - 1}, \qquad L(s \mid H_{\text{other}}) = (1 - a_{\text{eff}})\frac{1}{K}$$
+  The $(1 - a_{\text{eff}})$ factor cancels during normalization, preserving the full diagnostic likelihood ratio $\frac{r(K - 1)}{1 - r}$ for admissions made against an adversary's incentive.
 
 ### A4: Anomaly & Misspecification Channel
 

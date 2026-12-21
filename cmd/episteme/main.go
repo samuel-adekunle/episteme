@@ -87,6 +87,8 @@ func run(args []string) error {
 		return cmdResolve(store, cmdArgs)
 	case "commitment":
 		return cmdCommitment(store, cmdArgs)
+	case "action":
+		return cmdAction(store, cmdArgs)
 	case "tension":
 		return cmdTension(store, cmdArgs)
 	case "audit":
@@ -112,12 +114,13 @@ Usage:
 Commands:
   init                           Initialize ledger directory layout
   belief add|list|show           Register or inspect model beliefs (layer M)
-  signal add                     Log direct, biased, or anomaly evidence
+  signal add                     Log direct, biased, anomaly, or raw evidence
   predict add|list               Pre-register forecasts capturing immutable p_before
   resolve                        Resolve a pre-registered forecast (true|false)
-  commitment add|list            Add or list strict typed commitments (layer C)
+  commitment add|list|audit      Add, list, or audit strict typed commitments (layer C)
+  action switch                  Record an R2 action switch for a belief policy
   tension resolve                Log explicit R1 resolution for a C <-> M tension
-  audit                          Run full A2/A4/A5/A6/R2 audit
+  audit [--fail-on-dirty]        Run full A2/A4/A5/A6/R2 audit
   export                         Export ledger to --html and/or --markdown
   sim                            Run 5-scenario Monte Carlo benchmark`)
 }
@@ -277,11 +280,11 @@ func cmdBelief(store *ledger.Store, args []string) error {
 
 func cmdSignal(store *ledger.Store, args []string) error {
 	if len(args) == 0 || args[0] != "add" {
-		return errors.New("usage: episteme signal add --belief <id> --kind <direct|biased|anomaly> ...")
+		return errors.New("usage: episteme signal add --belief <id> --kind <direct|biased|anomaly|raw> ...")
 	}
 	fs := flag.NewFlagSet("signal add", flag.ContinueOnError)
 	beliefID := fs.String("belief", "", "target belief ID")
-	kind := fs.String("kind", "direct", "channel kind: direct, biased, or anomaly")
+	kind := fs.String("kind", "direct", "channel kind: direct, biased, anomaly, or raw")
 	source := fs.String("source", "cli", "evidence source name")
 	note := fs.String("note", "", "optional rationale/note")
 	target := fs.String("target", "", "direct signal target hypothesis ID")
@@ -292,6 +295,7 @@ func cmdSignal(store *ledger.Store, args []string) error {
 	bias := fs.Float64("bias", 0.0, "biased source spin rate in [0.0, 1.0]")
 	surprise := fs.Float64("surprise", 0.85, "anomaly surprise in [0.0, 1.0]")
 	glitchFloor := fs.Float64("glitch-floor", 0.05, "anomaly glitch floor in (0.0, 1.0)")
+	likelihoods := fs.String("likelihoods", "", "raw likelihood pairs (e.g. h1=0.8,h2=0.2,unknown=0.5)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -327,6 +331,32 @@ func cmdSignal(store *ledger.Store, args []string) error {
 			NoisyAnomaly: &epistemev2pb.NoisyAnomalySignal{
 				Surprise:    *surprise,
 				GlitchFloor: *glitchFloor,
+			},
+		}
+	case "raw":
+		if strings.TrimSpace(*likelihoods) == "" {
+			return errors.New("--likelihoods is required for raw signal (e.g. h1=0.8,h2=0.2,unknown=0.5)")
+		}
+		lmap := make(map[string]float64)
+		for _, pair := range strings.Split(*likelihoods, ",") {
+			p := strings.TrimSpace(pair)
+			if p == "" {
+				continue
+			}
+			k, vStr, ok := strings.Cut(p, "=")
+			k = strings.TrimSpace(k)
+			if !ok || k == "" {
+				return fmt.Errorf("invalid --likelihoods entry %q (expected key=value)", pair)
+			}
+			v, err := strconv.ParseFloat(strings.TrimSpace(vStr), 64)
+			if err != nil {
+				return fmt.Errorf("invalid likelihood value for %q: %w", k, err)
+			}
+			lmap[k] = v
+		}
+		ch.Channel = &epistemev2pb.SignalChannel_RawLikelihoods{
+			RawLikelihoods: &epistemev2pb.RawLikelihoodsSignal{
+				Likelihoods: lmap,
 			},
 		}
 	default:
@@ -489,7 +519,7 @@ func cmdResolve(store *ledger.Store, args []string) error {
 
 func cmdCommitment(store *ledger.Store, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: episteme commitment <add|list>")
+		return errors.New("usage: episteme commitment <add|list|audit>")
 	}
 	switch args[0] {
 	case "add":
@@ -534,9 +564,79 @@ func cmdCommitment(store *ledger.Store, args []string) error {
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\n", c.Id, c.Kind.String(), c.Title, len(c.Dependencies))
 		}
 		return tw.Flush()
+	case "audit":
+		fs := flag.NewFlagSet("commitment audit", flag.ContinueOnError)
+		id := fs.String("id", "", "commitment ID")
+		passedStr := fs.String("passed", "", "true or false")
+		counterexample := fs.String("counterexample", "", "counterexample attempted")
+		note := fs.String("note", "", "audit note")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if *id == "" || *passedStr == "" {
+			return errors.New("usage: episteme commitment audit --id <id> --passed <true|false> [--counterexample <text>] [--note <text>]")
+		}
+		var passed bool
+		switch strings.ToLower(strings.TrimSpace(*passedStr)) {
+		case "true", "1", "yes":
+			passed = true
+		case "false", "0", "no":
+			passed = false
+		default:
+			return fmt.Errorf("invalid --passed value %q (expected true or false)", *passedStr)
+		}
+		ev := &epistemev2pb.LedgerEvent{
+			EventId:   newID("ev"),
+			Timestamp: nowRFC3339(),
+			Payload: &epistemev2pb.LedgerEvent_AuditRecorded{
+				AuditRecorded: &epistemev2pb.AuditRecorded{
+					CommitmentId:            *id,
+					CounterexampleAttempted: *counterexample,
+					Passed:                  passed,
+					Note:                    *note,
+				},
+			},
+		}
+		if err := store.AppendEvent(ev); err != nil {
+			return err
+		}
+		fmt.Printf("recorded audit for %s (passed=%v)\n", *id, passed)
+		return nil
 	default:
 		return fmt.Errorf("unknown commitment subcommand %q", args[0])
 	}
+}
+
+func cmdAction(store *ledger.Store, args []string) error {
+	if len(args) == 0 || args[0] != "switch" {
+		return errors.New("usage: episteme action switch --belief <id> --to <action_id> [--reason <text>]")
+	}
+	fs := flag.NewFlagSet("action switch", flag.ContinueOnError)
+	beliefID := fs.String("belief", "", "belief ID")
+	toAction := fs.String("to", "", "target action ID")
+	reason := fs.String("reason", "", "optional reason for switch")
+	if err := fs.Parse(args[1:]); err != nil {
+		return err
+	}
+	if *beliefID == "" || *toAction == "" {
+		return errors.New("usage: episteme action switch --belief <id> --to <action_id> [--reason <text>]")
+	}
+	ev := &epistemev2pb.LedgerEvent{
+		EventId:   newID("ev"),
+		Timestamp: nowRFC3339(),
+		Payload: &epistemev2pb.LedgerEvent_ActionSwitched{
+			ActionSwitched: &epistemev2pb.ActionSwitched{
+				BeliefId:    *beliefID,
+				NewActionId: *toAction,
+				Note:        *reason,
+			},
+		},
+	}
+	if err := store.AppendEvent(ev); err != nil {
+		return err
+	}
+	fmt.Printf("switched action for %s -> %s\n", *beliefID, *toAction)
+	return nil
 }
 
 func cmdTension(store *ledger.Store, args []string) error {
@@ -589,6 +689,7 @@ func cmdTension(store *ledger.Store, args []string) error {
 func cmdAudit(store *ledger.Store, args []string) error {
 	fs := flag.NewFlagSet("audit", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "output JSON")
+	failOnDirty := fs.Bool("fail-on-dirty", false, "exit non-zero when audit is not clean")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -598,7 +699,13 @@ func cmdAudit(store *ledger.Store, args []string) error {
 	}
 	rep := snap.AuditReport
 	if *asJSON {
-		return writeJSON(rep)
+		if err := writeJSON(rep); err != nil {
+			return err
+		}
+		if *failOnDirty && !rep.Clean {
+			return errors.New("audit reported open findings")
+		}
+		return nil
 	}
 	fmt.Printf("Audit clean: %v (beliefs=%d commitments=%d events=%d)\n", rep.Clean, len(snap.BeliefOrder), len(snap.Commitments), snap.EventCount)
 	for _, t := range rep.OpenTensions {
@@ -617,6 +724,9 @@ func cmdAudit(store *ledger.Store, args []string) error {
 	}
 	for _, sw := range rep.ActionSwitchTriggers {
 		fmt.Printf("  [ACTION SWITCH] %s: %s\n", sw.BeliefID, sw.Explanation)
+	}
+	if *failOnDirty && !rep.Clean {
+		return errors.New("audit reported open findings")
 	}
 	return nil
 }

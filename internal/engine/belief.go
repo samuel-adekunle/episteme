@@ -13,9 +13,9 @@ import (
 const (
 	DefaultEpsilon              = 1e-3
 	DefaultUnknownPrior         = 0.05
-	DefaultZThreshold           = 2.0
+	DefaultZThreshold           = 2.5
 	DefaultRegretWindow         = 20
-	DefaultRegretMargin         = 0.05
+	DefaultRegretMargin         = 0.08
 	DefaultMinSamples           = 10
 	DefaultUnknownMassThreshold = 0.30
 )
@@ -46,24 +46,31 @@ func DefaultCalibrationConfig() *epistemev2pb.CalibrationConfig {
 	}
 }
 
+func isFiniteFloat(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
 func normalizeCalibrationConfig(cfg *epistemev2pb.CalibrationConfig) *epistemev2pb.CalibrationConfig {
 	out := DefaultCalibrationConfig()
 	if cfg == nil {
 		return out
 	}
-	if cfg.ZThreshold > 0 {
+	if isFiniteFloat(cfg.ZThreshold) && cfg.ZThreshold > 0 {
 		out.ZThreshold = cfg.ZThreshold
 	}
 	if cfg.RegretWindow > 0 {
 		out.RegretWindow = cfg.RegretWindow
 	}
-	if cfg.RegretMargin > 0 {
+	if isFiniteFloat(cfg.RegretMargin) && cfg.RegretMargin > 0 {
 		out.RegretMargin = cfg.RegretMargin
 	}
 	if cfg.MinSamples > 0 {
 		out.MinSamples = cfg.MinSamples
 	}
-	if cfg.UnknownMassThreshold > 0 {
+	if out.MinSamples > out.RegretWindow {
+		out.MinSamples = out.RegretWindow
+	}
+	if isFiniteFloat(cfg.UnknownMassThreshold) && cfg.UnknownMassThreshold > 0 && cfg.UnknownMassThreshold < 1.0 {
 		out.UnknownMassThreshold = cfg.UnknownMassThreshold
 	}
 	return out

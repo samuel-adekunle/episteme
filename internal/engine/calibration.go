@@ -110,7 +110,11 @@ func EvaluateCalibration(history []ResolvedForecast, cfg *epistemev2pb.Calibrati
 	}
 	rep.BaseRateBrier = baseBrierSum / n
 	rep.BaseRateLogLoss = baseLogLossSum / n
-	rep.BaseRateRegret = rep.MeanBrier - rep.BaseRateBrier
+	unbiasedBaseBrier := rep.BaseRateBrier
+	if n > 1 {
+		unbiasedBaseBrier = rep.BaseRateBrier * n / (n - 1.0)
+	}
+	rep.BaseRateRegret = rep.MeanBrier - unbiasedBaseBrier
 
 	if sumVar > 1e-12 {
 		rep.BiasZScore = sumErr / math.Sqrt(sumVar)

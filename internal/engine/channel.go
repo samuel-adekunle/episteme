@@ -71,11 +71,28 @@ func evalBiasedSource(spec *epistemev2pb.BeliefSpec, known map[string]*epistemev
 	if b == nil {
 		return nil, errors.New("biased_source signal is required")
 	}
-	if _, ok := known[b.ReportedHypothesisId]; !ok {
+	repH, ok := known[b.ReportedHypothesisId]
+	if !ok {
 		return nil, fmt.Errorf("biased source reported hypothesis %q not found in belief %q", b.ReportedHypothesisId, spec.Id)
 	}
-	if _, ok := known[b.PreferredHypothesisId]; !ok {
+	prefH, ok := known[b.PreferredHypothesisId]
+	if !ok {
 		return nil, fmt.Errorf("biased source preferred hypothesis %q not found in belief %q", b.PreferredHypothesisId, spec.Id)
+	}
+	if repH.IsUnknown {
+		return nil, fmt.Errorf("biased source reported hypothesis %q cannot be unknown", b.ReportedHypothesisId)
+	}
+	if prefH.IsUnknown {
+		return nil, fmt.Errorf("biased source preferred hypothesis %q cannot be unknown", b.PreferredHypothesisId)
+	}
+	namedCount := 0
+	for _, h := range spec.Hypotheses {
+		if !h.IsUnknown {
+			namedCount++
+		}
+	}
+	if namedCount < 2 {
+		return nil, fmt.Errorf("biased source requires at least 2 named hypotheses, got %d", namedCount)
 	}
 	if b.BaseAccuracy <= 0.5 || b.BaseAccuracy >= 1.0 || math.IsNaN(b.BaseAccuracy) || math.IsInf(b.BaseAccuracy, 0) {
 		return nil, fmt.Errorf("biased source base_accuracy must be in (0.5, 1.0), got %v", b.BaseAccuracy)
@@ -84,37 +101,38 @@ func evalBiasedSource(spec *epistemev2pb.BeliefSpec, known map[string]*epistemev
 		return nil, fmt.Errorf("biased source bias_rate must be in [0.0, 1.0], got %v", b.BiasRate)
 	}
 
+	k := float64(namedCount)
 	r := b.BaseAccuracy
 	a := b.BiasRate
 	likes := make(map[string]float64, len(spec.Hypotheses))
 
 	if b.ReportedHypothesisId == b.PreferredHypothesisId {
-		// Self-serving report: as a -> 1, likelihood ratio collapses toward 1 (cheap talk).
+		// Self-serving report: normalized across K named hypotheses; as a -> 1, likelihood ratio collapses toward 1.
 		for _, h := range spec.Hypotheses {
 			switch {
 			case h.IsUnknown:
-				likes[h.Id] = 0.5 + 0.5*a
+				likes[h.Id] = a + (1.0-a)*(1.0/k)
 			case h.Id == b.PreferredHypothesisId:
 				likes[h.Id] = r + a*(1.0-r)
 			default:
-				likes[h.Id] = (1.0 - r) + a*r
+				likes[h.Id] = a + (1.0-a)*((1.0-r)/(k-1.0))
 			}
 		}
 		return likes, nil
 	}
 
 	// Costly report against the source's own interest: (1 - a_eff) cancels on normalization,
-	// preserving the diagnostic likelihood ratio r / (1 - r).
+	// preserving the diagnostic likelihood ratio r / ((1 - r) / (K - 1)).
 	aEff := math.Min(a, 0.999)
 	scale := 1.0 - aEff
 	for _, h := range spec.Hypotheses {
 		switch {
 		case h.IsUnknown:
-			likes[h.Id] = 0.5 * scale
+			likes[h.Id] = scale * (1.0 / k)
 		case h.Id == b.ReportedHypothesisId:
 			likes[h.Id] = scale * r
 		default:
-			likes[h.Id] = scale * (1.0 - r)
+			likes[h.Id] = scale * ((1.0 - r) / (k - 1.0))
 		}
 	}
 	return likes, nil

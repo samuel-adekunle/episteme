@@ -295,6 +295,7 @@ func generateEvent(s *epistemev2pb.SimScenario, step int, rng *rand.Rand) SimEve
 		if floor <= 0 || floor >= 1 {
 			floor = 0.05
 		}
+		anomLLR := math.Log((floor + (1.0-floor)*0.5) / (floor + (1.0-floor)*(1.0-surprise)))
 		return SimEvent{
 			Step: step,
 			Channel: &epistemev2pb.SignalChannel{
@@ -307,7 +308,7 @@ func generateEvent(s *epistemev2pb.SimScenario, step int, rng *rand.Rand) SimEve
 				},
 			},
 			Direction:  -1,
-			Weight:     1.2,
+			Weight:     anomLLR,
 			Outcome:    bernoulli(s.TrueOutcomeProb),
 			HasOutcome: true,
 		}
@@ -335,12 +336,12 @@ func generateEvent(s *epistemev2pb.SimScenario, step int, rng *rand.Rand) SimEve
 				Channel: &epistemev2pb.SignalChannel_Direct{
 					Direct: &epistemev2pb.DirectSignal{
 						TargetHypothesisId: target,
-						LogLikelihoodRatio: 0.7 * llr,
+						LogLikelihoodRatio: llr,
 					},
 				},
 			},
 			Direction:  dir,
-			Weight:     0.7 * llr,
+			Weight:     llr,
 			Outcome:    y,
 			HasOutcome: true,
 		}

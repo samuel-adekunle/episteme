@@ -308,10 +308,96 @@ func TestStrictCommitmentValidationAndAudit(t *testing.T) {
 		},
 	}
 	lastAudits := map[string]AuditEntry{
-		"epistemic_honesty": {Timestamp: now},
+		"epistemic_honesty": {
+			Timestamp: now,
+			Record:    &epistemev2pb.AuditRecorded{CommitmentId: "epistemic_honesty", Passed: true},
+		},
 	}
 	rep2 := RunAudit(beliefs, []*epistemev2pb.Commitment{goodInst, goodTerm}, resolved, lastAudits, now)
 	if !rep2.Clean {
 		t.Fatalf("expected clean audit after resolution and review, got %+v", rep2)
+	}
+
+	// Failed audit must keep OverdueAudits populated.
+	failedAudits := map[string]AuditEntry{
+		"epistemic_honesty": {
+			Timestamp: now,
+			Record:    &epistemev2pb.AuditRecorded{CommitmentId: "epistemic_honesty", Passed: false},
+		},
+	}
+	repFail := RunAudit(beliefs, []*epistemev2pb.Commitment{goodInst, goodTerm}, resolved, failedAudits, now)
+	if len(repFail.OverdueAudits) != 1 {
+		t.Fatalf("expected failed audit to remain overdue, got %+v", repFail.OverdueAudits)
+	}
+
+	// Collision-free TensionKey.
+	if TensionKey("a::b", "c") == TensionKey("a", "b::c") {
+		t.Fatal("TensionKey collided on delimiter")
+	}
+}
+
+func TestBiasedSourceK3NormalizedAndRejectsUnknown(t *testing.T) {
+	spec := &epistemev2pb.BeliefSpec{
+		Id:                    "tri",
+		Title:                 "Three-way hypothesis",
+		FalsificationCriteria: "test",
+		Epsilon:               DefaultEpsilon,
+		Hypotheses: []*epistemev2pb.Hypothesis{
+			{Id: "h1", Label: "H1", Prior: 0.30, PredictiveProb: 0.9},
+			{Id: "h2", Label: "H2", Prior: 0.30, PredictiveProb: 0.5},
+			{Id: "h3", Label: "H3", Prior: 0.30, PredictiveProb: 0.1},
+			{Id: "unknown", Label: "Unknown", Prior: 0.10, PredictiveProb: 0.5, IsUnknown: true},
+		},
+	}
+	chSelf := &epistemev2pb.SignalChannel{
+		Channel: &epistemev2pb.SignalChannel_BiasedSource{
+			BiasedSource: &epistemev2pb.BiasedSourceSignal{
+				ReportedHypothesisId:  "h1",
+				PreferredHypothesisId: "h1",
+				BaseAccuracy:          0.8,
+				BiasRate:              0.5,
+			},
+		},
+	}
+	likes, err := EvaluateChannel(spec, chSelf)
+	if err != nil {
+		t.Fatalf("EvaluateChannel K=3: %v", err)
+	}
+	namedSum := likes["h1"] + likes["h2"] + likes["h3"]
+	if math.Abs(namedSum-2.0) > 1e-12 {
+		// r + a(1-r) + 2*(a + (1-a)(1-r)/2) = r + a - ar + 2a + 1 - a - r + ar = 1 + 2a = 2.0 at a=0.5.
+		t.Fatalf("unexpected K=3 self-serving named sum: got %.12f want 2.0 (%+v)", namedSum, likes)
+	}
+	if math.Abs(likes["unknown"]-(0.5+0.5/3.0)) > 1e-12 {
+		t.Fatalf("unexpected K=3 unknown likelihood: %v", likes["unknown"])
+	}
+
+	// Unknown cannot be reported or preferred.
+	for _, pair := range [][2]string{{"unknown", "h1"}, {"h1", "unknown"}} {
+		_, err := EvaluateChannel(spec, &epistemev2pb.SignalChannel{
+			Channel: &epistemev2pb.SignalChannel_BiasedSource{
+				BiasedSource: &epistemev2pb.BiasedSourceSignal{
+					ReportedHypothesisId:  pair[0],
+					PreferredHypothesisId: pair[1],
+					BaseAccuracy:          0.8,
+					BiasRate:              0.2,
+				},
+			},
+		})
+		if err == nil {
+			t.Fatalf("expected error for unknown in biased source pair %v", pair)
+		}
+	}
+
+	// Calibration config rejects NaN/Inf and clamps MinSamples <= RegretWindow.
+	c := normalizeCalibrationConfig(&epistemev2pb.CalibrationConfig{
+		ZThreshold:           math.NaN(),
+		RegretWindow:         5,
+		RegretMargin:         math.Inf(1),
+		MinSamples:           12,
+		UnknownMassThreshold: 1.5,
+	})
+	if c.ZThreshold != DefaultZThreshold || c.RegretMargin != DefaultRegretMargin || c.MinSamples != 5 || c.UnknownMassThreshold != DefaultUnknownMassThreshold {
+		t.Fatalf("unexpected normalized calibration config: %+v", c)
 	}
 }

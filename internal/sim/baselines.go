@@ -32,7 +32,7 @@ func NewUpdaters(s *epistemev2pb.SimScenario) []Updater {
 	return []Updater{
 		newV2Updater(prior),
 		newNaiveBayesUpdater(prior),
-		newDogmaticUpdater(prior, 0.75),
+		newDogmaticUpdater(prior, 0.75, s.RevisionCost),
 	}
 }
 
@@ -43,13 +43,7 @@ type v2Updater struct {
 
 func newV2Updater(prior float64) *v2Updater {
 	spec, _ := engine.DefaultBinaryBeliefSpec("sim", "Simulated belief", "repeated_miss", prior, 0.05)
-	spec.CalibrationConfig = &epistemev2pb.CalibrationConfig{
-		ZThreshold:           2.0,
-		RegretWindow:         20,
-		RegretMargin:         0.08,
-		MinSamples:           10,
-		UnknownMassThreshold: 0.30,
-	}
+	spec.CalibrationConfig = engine.DefaultCalibrationConfig()
 	st, _ := engine.NewBeliefState(spec)
 	return &v2Updater{state: st}
 }
@@ -114,17 +108,20 @@ func (u *naiveBayesUpdater) Update(ev SimEvent) bool {
 	return cal.ReviewTriggered
 }
 
-// dogmaticUpdater refuses to update downward once confidence exceeds lockThreshold.
+// dogmaticUpdater refuses to update downward once confidence exceeds lockThreshold or when signal weight <= revisionCost.
 type dogmaticUpdater struct {
 	p             float64
 	lockThreshold float64
+	revisionCost  float64
 	eps           float64
+	history       []engine.ResolvedForecast
 }
 
-func newDogmaticUpdater(prior, lockThreshold float64) *dogmaticUpdater {
+func newDogmaticUpdater(prior, lockThreshold, revisionCost float64) *dogmaticUpdater {
 	return &dogmaticUpdater{
 		p:             clampProb(prior, 1e-3, 1.0-1e-3),
 		lockThreshold: lockThreshold,
+		revisionCost:  revisionCost,
 		eps:           1e-3,
 	}
 }
@@ -134,14 +131,25 @@ func (u *dogmaticUpdater) Name() string { return "dogmatic" }
 func (u *dogmaticUpdater) Predict() float64 { return u.p }
 
 func (u *dogmaticUpdater) Update(ev SimEvent) bool {
+	pBefore := u.p
 	if ev.Channel != nil {
-		if !(ev.Direction < 0 && u.p >= u.lockThreshold) {
+		blocked := ev.Direction < 0 && (u.p >= u.lockThreshold || (u.revisionCost > 0 && ev.Weight <= u.revisionCost))
+		if !blocked {
 			logit := math.Log(u.p / (1.0 - u.p))
 			step := float64(ev.Direction) * ev.Weight
 			u.p = clampProb(1.0/(1.0+math.Exp(-(logit+step))), u.eps, 1.0-u.eps)
 		}
 	}
-	return false
+	if ev.HasOutcome {
+		u.history = append(u.history, engine.ResolvedForecast{
+			PBefore: pBefore,
+			Outcome: ev.Outcome,
+			Brier:   engine.BrierScore(pBefore, ev.Outcome),
+			LogLoss: engine.LogLossScore(pBefore, ev.Outcome),
+		})
+	}
+	cal := engine.EvaluateCalibration(u.history, engine.DefaultCalibrationConfig(), 0)
+	return cal.ReviewTriggered
 }
 
 func clampProb(v, lo, hi float64) float64 {

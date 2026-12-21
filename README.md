@@ -8,7 +8,7 @@ See [docs/CONSTITUTION_V2.md](docs/CONSTITUTION_V2.md) for the mathematical spec
 
 - **Multi-hypothesis simplex + `Unknown` bucket:** Unexplained anomalies shift mass onto `H_other` instead of dropping refuting signals to zero.
 - **Exact generative adversarial channel (A3):** Self-serving claims from a biased source collapse toward likelihood ratio `1`, while costly admissions against interest preserve full diagnostic odds.
-- **Properly calibrated Dual Gate (A2):** Scores immutable `p_before` forecasts using bias z-score, excess Brier variance z-score, and rolling base-rate regret. Eliminates false alarms on fair aleatoric variance.
+- **Properly calibrated Dual Gate (A2):** Scores immutable `p_before` forecasts using bias z-score, excess Brier variance z-score, and rolling Bessel-corrected base-rate regret. Suppresses false alarms on fair aleatoric variance.
 - **Decoupled switching cost (R2):** Beliefs stay unbiased; switching cost `kappa` gates only expected-utility action recommendations.
 - **Strict typed commitments (A5/A6):** `INSTRUMENTAL_RULE` requires `EmpiricalDependency` links into `M`; `TERMINAL_VALUE` requires a natural `counterexample_test` and review cadence.
 
@@ -29,9 +29,14 @@ BIN=./bazel-bin/cmd/episteme/episteme_/episteme
 # Run the 5-scenario Monte Carlo benchmark and generate the offline HTML report
 $BIN sim --scenarios scenarios --html docs/sim-benchmark.html --csv /tmp/sim.csv
 
-# Inspect the sample ledger and generate the offline HTML dashboard
-$BIN --ledger examples/sample_ledger audit
+# Inspect the sample ledger, run strict CI-style checks, and generate the offline HTML dashboard
+$BIN --ledger examples/sample_ledger audit --fail-on-dirty
 $BIN --ledger examples/sample_ledger export --html docs/sample-ledger.html
+
+# Additional CLI operations
+$BIN --ledger /tmp/ledger signal add --belief b1 --kind raw --likelihoods "true=0.8,false=0.2,unknown=0.5"
+$BIN --ledger /tmp/ledger commitment audit --id epistemic_honesty --passed true --note "Reviewed counterexample"
+$BIN --ledger /tmp/ledger action switch --belief b1 --to migrate_backup --reason "R2 trigger crossed"
 ```
 
 ## Generated Offline Reports

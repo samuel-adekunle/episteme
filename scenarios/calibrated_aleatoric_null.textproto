@@ -1,0 +1,10 @@
+id: "01_calibrated_aleatoric_null"
+title: "Calibrated Aleatoric Null"
+description: "Fair Bernoulli stream matching the model's stated probability (0.55). Measures false alarm rate under pure aleatoric variance."
+kind: SIM_SCENARIO_KIND_CALIBRATED_NULL
+trials: 500
+steps: 25
+seed: 42
+initial_prior: 0.55
+true_outcome_prob: 0.55
+revision_cost: 0.25

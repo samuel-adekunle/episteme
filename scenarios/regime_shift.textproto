@@ -1,0 +1,13 @@
+id: "05_regime_shift"
+title: "Mid-Stream Regime Shift"
+description: "Underlying outcome probability flips from 0.85 to 0.15 at step 10. Tests adaptation speed and scoring calibration with zero revision-cost dampening on probabilities."
+kind: SIM_SCENARIO_KIND_REGIME_SHIFT
+trials: 500
+steps: 30
+seed: 2026
+initial_prior: 0.80
+true_outcome_prob: 0.85
+shift_step: 10
+post_shift_outcome_prob: 0.15
+source_accuracy: 0.80
+revision_cost: 1.50

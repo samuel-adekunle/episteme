@@ -1,0 +1,9 @@
+id: "primary_rail_commitment"
+title: "Keep primary settlement rail active"
+statement: "Route treasury settlements over primary rail while solvency >= 65%."
+kind: COMMITMENT_KIND_INSTRUMENTAL_RULE
+dependencies: {
+  belief_id: "counterparty_solvency"
+  required_hypothesis_id: "true"
+  min_probability: 0.65
+}

@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Episteme v2 Ledger Dashboard</title>
+  <style>
+:root {
+  --bg-light: #f6f7f9;
+  --surface-light: #ffffff;
+  --surface-muted-light: #eef1f5;
+  --border-light: #d7dce3;
+  --text-light: #161b22;
+  --text-muted-light: #525d6d;
+  --accent-light: #1f5eff;
+  --ok-light: #127a44;
+  --ok-bg-light: #e7f6ee;
+  --warn-light: #9a5800;
+  --warn-bg-light: #fff3df;
+  --bad-light: #b42318;
+  --bad-bg-light: #fdeceb;
+  --unknown-light: #6d4aff;
+  --scrollbar-track-light: #e6e9ef;
+  --scrollbar-thumb-light: #667085;
+
+  --bg-dark: #0e1116;
+  --surface-dark: #161b22;
+  --surface-muted-dark: #1f2630;
+  --border-dark: #303946;
+  --text-dark: #e6edf3;
+  --text-muted-dark: #9aa5b5;
+  --accent-dark: #6c9bff;
+  --ok-dark: #56d38b;
+  --ok-bg-dark: #122d1f;
+  --warn-dark: #f2b44e;
+  --warn-bg-dark: #34260e;
+  --bad-dark: #ff7b72;
+  --bad-bg-dark: #391616;
+  --unknown-dark: #b197fc;
+  --scrollbar-track-dark: #1f2630;
+  --scrollbar-thumb-dark: #8b949e;
+
+  --bg: var(--bg-light);
+  --surface: var(--surface-light);
+  --surface-muted: var(--surface-muted-light);
+  --border: var(--border-light);
+  --text: var(--text-light);
+  --text-muted: var(--text-muted-light);
+  --accent: var(--accent-light);
+  --ok: var(--ok-light);
+  --ok-bg: var(--ok-bg-light);
+  --warn: var(--warn-light);
+  --warn-bg: var(--warn-bg-light);
+  --bad: var(--bad-light);
+  --bad-bg: var(--bad-bg-light);
+  --unknown: var(--unknown-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--bg-dark);
+    --surface: var(--surface-dark);
+    --surface-muted: var(--surface-muted-dark);
+    --border: var(--border-dark);
+    --text: var(--text-dark);
+    --text-muted: var(--text-muted-dark);
+    --accent: var(--accent-dark);
+    --ok: var(--ok-dark);
+    --ok-bg: var(--ok-bg-dark);
+    --warn: var(--warn-dark);
+    --warn-bg: var(--warn-bg-dark);
+    --bad: var(--bad-dark);
+    --bad-bg: var(--bad-bg-dark);
+    --unknown: var(--unknown-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --surface-muted: light-dark(var(--surface-muted-light), var(--surface-muted-dark));
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --text: light-dark(var(--text-light), var(--text-dark));
+    --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --ok: light-dark(var(--ok-light), var(--ok-dark));
+    --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
+    --warn: light-dark(var(--warn-light), var(--warn-dark));
+    --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+    --bad: light-dark(var(--bad-light), var(--bad-dark));
+    --bad-bg: light-dark(var(--bad-bg-light), var(--bad-bg-dark));
+    --unknown: light-dark(var(--unknown-light), var(--unknown-dark));
+    --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+  }
+}
+
+:root {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: var(--accent);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+header.hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+h1 { margin: 0; font-size: clamp(1.6rem, 2.5vw, 2.15rem); letter-spacing: -0.02em; }
+h2 { margin: 2rem 0 0.75rem; font-size: 1.25rem; letter-spacing: -0.01em; }
+h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.subtitle { color: var(--text-muted); margin: 0.25rem 0 0; font-size: 0.95rem; }
+.meta { color: var(--text-muted); font-size: 0.85rem; }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.5rem;
+}
+
+.kpi-card, .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+}
+
+.kpi-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.kpi-value { font-size: 1.75rem; font-weight: 700; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
+
+.status-ok { color: var(--ok); }
+.status-warn { color: var(--warn); }
+.status-bad { color: var(--bad); }
+
+.pill {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pill-ok { color: var(--ok); background: var(--ok-bg); }
+.pill-warn { color: var(--warn); background: var(--warn-bg); }
+.pill-bad { color: var(--bad); background: var(--bad-bg); }
+.pill-info { color: var(--accent); background: var(--surface-muted); }
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.simplex-bar {
+  display: flex;
+  height: 16px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  margin: 0.65rem 0;
+  background: var(--surface-muted);
+}
+
+.seg-true { background: var(--ok); }
+.seg-false { background: var(--bad); }
+.seg-unknown { background: var(--unknown); }
+.seg-other { background: var(--accent); }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+.detail-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  font-size: 0.86rem;
+  padding-top: 0.5rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted { color: var(--text-muted); font-size: 0.88rem; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; }
+
+.callout {
+  border-left: 4px solid var(--warn);
+  background: var(--warn-bg);
+  color: var(--text);
+  padding: 0.75rem 1rem;
+  border-radius: 0 10px 10px 0;
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+}
+.callout-bad {
+  border-left-color: var(--bad);
+  background: var(--bad-bg);
+}
+.callout-ok {
+  border-left-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 80vh);
+  container-type: inline-size;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  text-align: left;
+  padding: 0.75rem 1rem 0.45rem;
+  font-weight: 600;
+  color: var(--text);
+  caption-side: top;
+}
+
+thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+thead th {
+  background: var(--surface-muted);
+  color: var(--text);
+  text-align: left;
+  font-weight: 600;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--surface);
+  text-align: left;
+  font-weight: 600;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  z-index: 1;
+}
+
+tbody td {
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+tbody tr:last-child th,
+tbody tr:last-child td { border-bottom: none; }
+
+@container (width < 640px) {
+  table, thead, tbody, tr, th, td { display: block; }
+  thead { display: none; }
+  tbody tr {
+    margin: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--surface-muted);
+  }
+  tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 1rem;
+  margin: 0.9rem 0 1.25rem;
+}
+
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+}
+
+.chart-card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scenario-block {
+  margin-bottom: 2.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="hero">
+    <div>
+      <h1>Episteme v2 Ledger Dashboard</h1>
+      <p class="subtitle">Constitution of Epistemic Fallibilism (v2) live state, calibration, commitments, and tensions</p>
+    </div>
+    <div class="meta">
+      <div>Generated: 2026-12-20 10:12 UTC</div>
+      <div class="mono">examples/sample_ledger (11 events)</div>
+    </div>
+  </header>
+
+  <section aria-label="Executive summary" class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Audit Status</div>
+      <div class="kpi-value status-bad">Action</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Model Beliefs (M)</div>
+      <div class="kpi-value">2</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Commitments (C)</div>
+      <div class="kpi-value">2</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Open Tensions</div>
+      <div class="kpi-value status-bad">1</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Calibration Alerts</div>
+      <div class="kpi-value status-ok">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Action Switches</div>
+      <div class="kpi-value status-warn">1</div>
+    </div>
+  </section>
+
+  
+  <div class="callout callout-bad">
+    <strong>Open C &lt;-&gt; M Tensions (A6/R1):</strong>
+    
+      <div>Commitment <span class="mono">primary_rail_commitment</span> requires <span class="mono">counterparty_solvency[true] &gt;= 65.0%</span> (live: 34.1%).</div>
+    
+  </div>
+  
+
+  
+  <div class="callout">
+    <strong>Overdue Terminal Value Audits (A6):</strong>
+    
+      <div><span class="mono">epistemic_honesty</span> (Never alter M solely to flatter C): Construct a natural non-supernatural regime where concealing belief updates beats properly scored updating on long-run decision utility.</div>
+    
+  </div>
+  
+
+  <h2>Empirical Model Beliefs (Layer M)</h2>
+  
+  <div class="card-grid">
+    
+    <article class="card">
+      <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;">
+        <div>
+          <h3>Clearing Counterparty Solvent</h3>
+          <div class="mono muted">counterparty_solvency</div>
+        </div>
+        
+          <span class="pill pill-ok">Calibrated</span>
+        
+      </div>
+
+      <div class="simplex-bar" role="img" aria-label="Probability distribution for Clearing Counterparty Solvent">
+        
+          <div class="seg-true" style="width: 34.10%;" title="Solvent: 34.1%"></div>
+        
+          <div class="seg-false" style="width: 58.23%;" title="Insolvent: 58.2%"></div>
+        
+          <div class="seg-unknown" style="width: 7.67%;" title="Wrong Framing (Unknown): 7.7%"></div>
+        
+      </div>
+
+      <div class="legend">
+        
+          <span><span class="legend-dot seg-true"></span>Solvent: <strong>34.1%</strong></span>
+        
+          <span><span class="legend-dot seg-false"></span>Insolvent: <strong>58.2%</strong></span>
+        
+          <span><span class="legend-dot seg-unknown"></span>Wrong Framing (Unknown): <strong>7.7%</strong></span>
+        
+      </div>
+
+      <div class="detail-row">
+        <span>Forecast P(Y=1): <strong>39.1%</strong></span>
+        <span>Signals: <strong>2</strong></span>
+        <span>Resolved: <strong>1</strong></span>
+      </div>
+
+      
+      <div class="detail-row">
+        <span>Brier: <strong>0.5191</strong></span>
+        <span>Log-Loss: <strong>1.2748</strong></span>
+        <span>Bias Z: <strong>-1.606</strong></span>
+        <span>Regret: <strong>0.5191</strong></span>
+      </div>
+      
+
+      <div class="detail-row">
+        <span class="muted"><strong>Falsification:</strong> Missed settlement window &gt; 24h corroborated by audited liquidity shortfall.</span>
+      </div>
+
+      
+      <div class="detail-row">
+        <span>
+          <strong>Action Policy (R2):</strong>
+          
+            <span class="pill pill-warn">Switch Recommended</span>
+          
+          switch keep_line -&gt; migrate_backup: net gain 1.457 exceeds switching cost 0.350
+        </span>
+      </div>
+      
+    </article>
+    
+    <article class="card">
+      <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;">
+        <div>
+          <h3>Primary Latency Probe Accurate</h3>
+          <div class="mono muted">sensor_drift</div>
+        </div>
+        
+          <span class="pill pill-warn">Wrong Framing?</span>
+        
+      </div>
+
+      <div class="simplex-bar" role="img" aria-label="Probability distribution for Primary Latency Probe Accurate">
+        
+          <div class="seg-true" style="width: 4.63%;" title="True: 4.6%"></div>
+        
+          <div class="seg-false" style="width: 1.30%;" title="False: 1.3%"></div>
+        
+          <div class="seg-unknown" style="width: 94.07%;" title="Wrong Framing (Unknown): 94.1%"></div>
+        
+      </div>
+
+      <div class="legend">
+        
+          <span><span class="legend-dot seg-true"></span>True: <strong>4.6%</strong></span>
+        
+          <span><span class="legend-dot seg-false"></span>False: <strong>1.3%</strong></span>
+        
+          <span><span class="legend-dot seg-unknown"></span>Wrong Framing (Unknown): <strong>94.1%</strong></span>
+        
+      </div>
+
+      <div class="detail-row">
+        <span>Forecast P(Y=1): <strong>51.5%</strong></span>
+        <span>Signals: <strong>4</strong></span>
+        <span>Resolved: <strong>0</strong></span>
+      </div>
+
+      
+
+      <div class="detail-row">
+        <span class="muted"><strong>Falsification:</strong> Cross-region probe discrepancy &gt; 30ms for 3 consecutive windows.</span>
+      </div>
+
+      
+    </article>
+    
+  </div>
+  
+
+  <h2>Commitments &amp; Anti-Smuggling Audit (Layer C)</h2>
+  <div tabindex="0" role="region" aria-labelledby="commitments-caption" class="table-wrapper">
+    <table>
+      <caption id="commitments-caption">Typed Commitments (INSTRUMENTAL_RULE and TERMINAL_VALUE)</caption>
+      <thead>
+        <tr>
+          <th>Commitment</th>
+          <th>Kind</th>
+          <th>Anchor / Counterexample Test</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <th scope="row">Never alter M solely to flatter C<div class="mono muted">epistemic_honesty</div></th>
+          <td data-label="Kind"><span class="pill pill-info">TERMINAL_VALUE</span></td>
+          <td data-label="Anchor">
+            <div>Do not distort belief probabilities or suppress anomalies to preserve an existing commitment.</div>
+            
+            
+              <div class="muted"><strong>Test (90d):</strong> Construct a natural non-supernatural regime where concealing belief updates beats properly scored updating on long-run decision utility.</div>
+            
+          </td>
+          <td data-label="Status">
+            
+              <span class="pill pill-warn">Audit Due</span>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <th scope="row">Keep primary settlement rail active<div class="mono muted">primary_rail_commitment</div></th>
+          <td data-label="Kind"><span class="pill pill-info">INSTRUMENTAL_RULE</span></td>
+          <td data-label="Anchor">
+            <div>Route treasury settlements over primary rail while solvency &gt;= 65%.</div>
+            
+              
+                <div class="mono muted">requires counterparty_solvency[true] &gt;= 65.0% (live 34.1%)</div>
+              
+            
+            
+          </td>
+          <td data-label="Status">
+            
+              
+              
+              
+                <span class="pill pill-bad">Tension</span>
+              
+            
+            
+          </td>
+        </tr>
+        
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Pre-Registered Predictions (Immutable p_before)</h2>
+  <div tabindex="0" role="region" aria-labelledby="predictions-caption" class="table-wrapper">
+    <table>
+      <caption id="predictions-caption">Forecast Ledger (scored strictly against p_before)</caption>
+      <thead>
+        <tr>
+          <th>Prediction</th>
+          <th>Belief</th>
+          <th>p_before</th>
+          <th>Outcome</th>
+          <th>Brier</th>
+          <th>Log-Loss</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <th scope="row">Next synthetic probe stays within 10ms of reference<div class="mono muted">pred_probe_ok | due 2026-12-22</div></th>
+          <td data-label="Belief" class="mono">sensor_drift</td>
+          <td data-label="p_before">73.9%</td>
+          <td data-label="Outcome">Open</td>
+          <td data-label="Brier">-</td>
+          <td data-label="Log-Loss">-</td>
+        </tr>
+        
+        <tr>
+          <th scope="row">Q4 settlement clears on T&#43;1 without extension<div class="mono muted">pred_q4_settlement | due 2026-12-30</div></th>
+          <td data-label="Belief" class="mono">counterparty_solvency</td>
+          <td data-label="p_before">72.0%</td>
+          <td data-label="Outcome">False (0)</td>
+          <td data-label="Brier">0.5191</td>
+          <td data-label="Log-Loss">1.2748</td>
+        </tr>
+        
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    Episteme v2 self-contained offline dashboard. Zero external scripts, fonts, or network requests.
+  </footer>
+</div>
+</body>
+</html>

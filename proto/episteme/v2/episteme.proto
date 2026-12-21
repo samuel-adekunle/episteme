@@ -1,0 +1,224 @@
+syntax = "proto3";
+
+package episteme.v2;
+
+option go_package = "github.com/samuel-adekunle/episteme/proto/episteme/v2;epistemev2pb";
+
+// Outcome represents the resolved binary truth value of a pre-registered forecast.
+// Using an explicit enum avoids proto3 zero-value ambiguity on raw booleans.
+enum Outcome {
+  OUTCOME_UNSPECIFIED = 0;
+  OUTCOME_FALSE = 1;
+  OUTCOME_TRUE = 2;
+}
+
+// CommitmentKind separates empirically anchored rules from terminal values.
+enum CommitmentKind {
+  COMMITMENT_KIND_UNSPECIFIED = 0;
+  COMMITMENT_KIND_INSTRUMENTAL_RULE = 1;
+  COMMITMENT_KIND_TERMINAL_VALUE = 2;
+}
+
+// TensionResolutionKind enumerates explicit R1 resolutions for C <-> M conflicts.
+enum TensionResolutionKind {
+  TENSION_RESOLUTION_KIND_UNSPECIFIED = 0;
+  TENSION_RESOLUTION_KIND_NARROW_COMMITMENT = 1;
+  TENSION_RESOLUTION_KIND_REVISE_MODEL = 2;
+  TENSION_RESOLUTION_KIND_PAY_MORAL_COST = 3;
+  TENSION_RESOLUTION_KIND_SUSPEND_COMMITMENT = 4;
+}
+
+// SimScenarioKind identifies the data-generating process for Monte Carlo benchmarks.
+enum SimScenarioKind {
+  SIM_SCENARIO_KIND_UNSPECIFIED = 0;
+  SIM_SCENARIO_KIND_CALIBRATED_NULL = 1;
+  SIM_SCENARIO_KIND_COORDINATED_SPOOFING = 2;
+  SIM_SCENARIO_KIND_COSTLY_SIGNAL = 3;
+  SIM_SCENARIO_KIND_HEAVY_TAILED_ANOMALIES = 4;
+  SIM_SCENARIO_KIND_REGIME_SHIFT = 5;
+}
+
+// Hypothesis defines one mutually exclusive state in a belief's discrete simplex.
+message Hypothesis {
+  string id = 1;
+  string label = 2;
+  double prior = 3;
+  // Predictive probability P(Y = 1 | H_i) used for marginal binary forecasting.
+  double predictive_prob = 4;
+  // Marks the single explicit misspecification ("Wrong Framing") hypothesis H_other.
+  bool is_unknown = 5;
+}
+
+// ActionPayoff maps each hypothesis ID to a numeric utility payoff for an action.
+message ActionPayoff {
+  string action_id = 1;
+  string label = 2;
+  map<string, double> utility_by_hypothesis = 3;
+}
+
+// ActionPolicy decouples switching cost kappa from belief probabilities (R2).
+message ActionPolicy {
+  string current_action_id = 1;
+  double switching_cost = 2;
+  repeated ActionPayoff actions = 3;
+}
+
+// CalibrationConfig configures the A2 Dual Gate and A4 unknown-mass trigger.
+message CalibrationConfig {
+  double z_threshold = 1;
+  int32 regret_window = 2;
+  double regret_margin = 3;
+  int32 min_samples = 4;
+  double unknown_mass_threshold = 5;
+}
+
+// BeliefSpec defines an empirical hypothesis cluster in layer M.
+message BeliefSpec {
+  string id = 1;
+  string title = 2;
+  string falsification_criteria = 3;
+  double epsilon = 4;
+  repeated Hypothesis hypotheses = 5;
+  ActionPolicy action_policy = 6;
+  CalibrationConfig calibration_config = 7;
+}
+
+// DirectSignal applies a log-likelihood ratio boost to a target hypothesis.
+message DirectSignal {
+  string target_hypothesis_id = 1;
+  double log_likelihood_ratio = 2;
+}
+
+// BiasedSourceSignal models a strategic source with base accuracy and spin rate (A3).
+message BiasedSourceSignal {
+  string reported_hypothesis_id = 1;
+  string preferred_hypothesis_id = 2;
+  double base_accuracy = 3;
+  double bias_rate = 4;
+}
+
+// NoisyAnomalySignal routes unexplained evidence toward H_other (A4).
+message NoisyAnomalySignal {
+  double surprise = 1;
+  double glitch_floor = 2;
+}
+
+// RawLikelihoodsSignal specifies explicit positive likelihoods P(signal | H_i).
+message RawLikelihoodsSignal {
+  map<string, double> likelihoods = 1;
+}
+
+// SignalChannel wraps the mutually exclusive evidence channel variants.
+message SignalChannel {
+  string source = 1;
+  string note = 2;
+  oneof channel {
+    DirectSignal direct = 3;
+    BiasedSourceSignal biased_source = 4;
+    NoisyAnomalySignal noisy_anomaly = 5;
+    RawLikelihoodsSignal raw_likelihoods = 6;
+  }
+}
+
+// EmpiricalDependency links an INSTRUMENTAL_RULE commitment to a model belief (A5).
+message EmpiricalDependency {
+  string belief_id = 1;
+  string required_hypothesis_id = 2;
+  double min_probability = 3;
+}
+
+// Commitment represents a typed action-guiding principle in layer C (A5/A6).
+message Commitment {
+  string id = 1;
+  string title = 2;
+  string statement = 3;
+  CommitmentKind kind = 4;
+  repeated EmpiricalDependency dependencies = 5;
+  string counterexample_test = 6;
+  int32 review_cadence_days = 7;
+}
+
+// BeliefRegistered introduces a new BeliefSpec into the append-only ledger.
+message BeliefRegistered {
+  BeliefSpec spec = 1;
+}
+
+// SignalObserved applies an evidence channel to an existing belief.
+message SignalObserved {
+  string belief_id = 1;
+  SignalChannel signal = 2;
+}
+
+// PredictionLogged records a pre-registered forecast with immutable p_before (A2).
+message PredictionLogged {
+  string prediction_id = 1;
+  string belief_id = 2;
+  string statement = 3;
+  double p_before = 4;
+  string due_at = 5;
+}
+
+// OutcomeResolved resolves a previously logged prediction against ground truth.
+message OutcomeResolved {
+  string prediction_id = 1;
+  Outcome outcome = 2;
+  string note = 3;
+}
+
+// TensionResolved records an explicit R1 resolution for an open C <-> M conflict.
+message TensionResolved {
+  string commitment_id = 1;
+  string belief_id = 2;
+  TensionResolutionKind resolution = 3;
+  string rationale = 4;
+}
+
+// AuditRecorded logs completion of a periodic TERMINAL_VALUE counterexample review.
+message AuditRecorded {
+  string commitment_id = 1;
+  string counterexample_attempted = 2;
+  bool passed = 3;
+  string note = 4;
+}
+
+// ActionSwitched updates the current action recorded in a belief's ActionPolicy.
+message ActionSwitched {
+  string belief_id = 1;
+  string new_action_id = 2;
+  string note = 3;
+}
+
+// LedgerEvent is the single append-only record stored per line in events.pb.jsonl.
+message LedgerEvent {
+  string event_id = 1;
+  string timestamp = 2;
+  oneof payload {
+    BeliefRegistered belief_registered = 3;
+    SignalObserved signal_observed = 4;
+    PredictionLogged prediction_logged = 5;
+    OutcomeResolved outcome_resolved = 6;
+    TensionResolved tension_resolved = 7;
+    AuditRecorded audit_recorded = 8;
+    ActionSwitched action_switched = 9;
+  }
+}
+
+// SimScenario defines a Monte Carlo benchmark scenario loaded from .textproto.
+message SimScenario {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  SimScenarioKind kind = 4;
+  int32 trials = 5;
+  int32 steps = 6;
+  int64 seed = 7;
+  double initial_prior = 8;
+  double true_outcome_prob = 9;
+  double source_accuracy = 10;
+  double adversary_bias = 11;
+  double anomaly_surprise = 12;
+  double glitch_floor = 13;
+  int32 shift_step = 14;
+  double post_shift_outcome_prob = 15;
+  double revision_cost = 16;
+}

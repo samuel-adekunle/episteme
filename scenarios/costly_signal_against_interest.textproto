@@ -1,0 +1,12 @@
+id: "03_costly_signal_against_interest"
+title: "Costly Signal Against Interest"
+description: "Strongly biased source (bias_rate=0.90) makes rare admissions against its preferred hypothesis. Tests whether the updater preserves the full diagnostic likelihood ratio r/(1-r)."
+kind: SIM_SCENARIO_KIND_COSTLY_SIGNAL
+trials: 500
+steps: 10
+seed: 99
+initial_prior: 0.80
+true_outcome_prob: 0.10
+source_accuracy: 0.85
+adversary_bias: 0.90
+revision_cost: 0.25

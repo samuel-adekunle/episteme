@@ -1,0 +1,12 @@
+id: "02_coordinated_spoofing"
+title: "Coordinated Adversarial Spoofing"
+description: "Strategic source with bias_rate=0.92 repeatedly claims 'true' while realized outcomes occur at only 20%. Naive Bayes gets hijacked toward 1.0; v2 discounts self-serving cheap talk."
+kind: SIM_SCENARIO_KIND_COORDINATED_SPOOFING
+trials: 500
+steps: 20
+seed: 7
+initial_prior: 0.50
+true_outcome_prob: 0.20
+source_accuracy: 0.80
+adversary_bias: 0.92
+revision_cost: 0.25

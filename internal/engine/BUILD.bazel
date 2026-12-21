@@ -1,0 +1,25 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "engine",
+    srcs = [
+        "audit.go",
+        "belief.go",
+        "calibration.go",
+        "channel.go",
+        "policy.go",
+    ],
+    importpath = "github.com/samuel-adekunle/episteme/internal/engine",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//proto/episteme/v2:episteme_go_proto",
+        "@org_golang_google_protobuf//proto",
+    ],
+)
+
+go_test(
+    name = "engine_test",
+    srcs = ["engine_test.go"],
+    embed = [":engine"],
+    deps = ["//proto/episteme/v2:episteme_go_proto"],
+)

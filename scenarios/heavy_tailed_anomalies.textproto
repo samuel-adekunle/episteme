@@ -1,0 +1,12 @@
+id: "04_heavy_tailed_anomalies"
+title: "Heavy-Tailed Unexplained Anomalies"
+description: "Repeated refuting anomalies arrive without a known causal failure mechanism while outcomes behave like 50/50 noise. v2 shifts mass to Unknown and triggers review instead of collapsing to either extreme."
+kind: SIM_SCENARIO_KIND_HEAVY_TAILED_ANOMALIES
+trials: 500
+steps: 15
+seed: 123
+initial_prior: 0.75
+true_outcome_prob: 0.50
+anomaly_surprise: 0.92
+glitch_floor: 0.05
+revision_cost: 0.25

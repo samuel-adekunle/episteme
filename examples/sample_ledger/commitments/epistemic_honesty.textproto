@@ -1,0 +1,6 @@
+id: "epistemic_honesty"
+title: "Never alter M solely to flatter C"
+statement: "Do not distort belief probabilities or suppress anomalies to preserve an existing commitment."
+kind: COMMITMENT_KIND_TERMINAL_VALUE
+counterexample_test: "Construct a natural non-supernatural regime where concealing belief updates beats properly scored updating on long-run decision utility."
+review_cadence_days: 90

@@ -1,0 +1,23 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "sim",
+    srcs = [
+        "baselines.go",
+        "runner.go",
+    ],
+    importpath = "github.com/samuel-adekunle/episteme/internal/sim",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//internal/engine",
+        "//proto/episteme/v2:episteme_go_proto",
+        "@org_golang_google_protobuf//encoding/prototext",
+    ],
+)
+
+go_test(
+    name = "sim_test",
+    srcs = ["sim_test.go"],
+    embed = [":sim"],
+    deps = ["//proto/episteme/v2:episteme_go_proto"],
+)

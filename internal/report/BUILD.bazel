@@ -1,0 +1,30 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "report",
+    srcs = [
+        "csv.go",
+        "html.go",
+        "markdown.go",
+    ],
+    importpath = "github.com/samuel-adekunle/episteme/internal/report",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//internal/engine",
+        "//internal/ledger",
+        "//internal/sim",
+        "//proto/episteme/v2:episteme_go_proto",
+    ],
+)
+
+go_test(
+    name = "report_test",
+    srcs = ["report_test.go"],
+    embed = [":report"],
+    deps = [
+        "//internal/engine",
+        "//internal/ledger",
+        "//internal/sim",
+        "//proto/episteme/v2:episteme_go_proto",
+    ],
+)

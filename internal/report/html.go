@@ -464,6 +464,7 @@ var ledgerTmpl = template.Must(template.New("ledger").Funcs(template.FuncMap{
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-family='system-ui,sans-serif' font-weight='700' fill='white'%3EE%3C/text%3E%3C/svg%3E">
   <title>Episteme v2 Ledger Dashboard</title>
+  <meta name="description" content="Episteme v2 belief ledger dashboard showing multi-hypothesis simplex states, calibration metrics, decoupled R2 action policies, commitments, and tensions.">
   <style>` + sharedCSS + `</style>
 </head>
 <body>
@@ -808,6 +809,7 @@ var simTmpl = template.Must(template.New("sim").Funcs(template.FuncMap{
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-family='system-ui,sans-serif' font-weight='700' fill='white'%3EE%3C/text%3E%3C/svg%3E">
   <title>Episteme v2 Adversarial Simulator Report</title>
+  <meta name="description" content="Episteme v2 adversarial Monte Carlo simulator benchmark comparing the v2 Constitution against naive Bayes and dogmatic baselines.">
   <style>` + sharedCSS + `</style>
 </head>
 <body>

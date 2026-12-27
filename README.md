@@ -43,3 +43,4 @@ $BIN --ledger /tmp/ledger action switch --belief b1 --to migrate_backup --reason
 
 - `docs/sim-benchmark.html`: Head-to-head trajectories, alarm/detection rates, Brier scores, and log-loss across 5 scenarios (`v2_constitution` vs `naive_bayes` vs `dogmatic`).
 - `docs/sample-ledger.html`: Sample live belief dashboard showing simplex distributions, calibration metrics, decoupled R2 action policies, commitments, and open `C <-> M` tensions.
+- Live hosted reports: [episteme.sites.samuel-adekunle.software](https://episteme.sites.samuel-adekunle.software/)
